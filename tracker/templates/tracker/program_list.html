@@ -1,0 +1,58 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}Programs - PhD Application Tracker{% endblock %}
+
+{% block content %}
+    <h1>Programs</h1>
+
+    <p>
+        <a class="button" href="{% url 'program_add' %}">Add a program</a>
+    </p>
+
+    <form method="get" class="card">
+        <label for="status">Show status:</label>
+        <select name="status" id="status">
+            <option value="">All</option>
+            {% for code, label in status_choices %}
+                <option value="{{ code }}" {% if code == status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Filter</button>
+    </form>
+
+    <div class="card">
+        {% if programs %}
+            <table>
+                <tr>
+                    <th>School</th>
+                    <th>Department</th>
+                    <th>Degree</th>
+                    <th>Deadline</th>
+                    <th>Days left</th>
+                    <th>Tier</th>
+                    <th>Status</th>
+                    <th>Materials</th>
+                    <th></th>
+                </tr>
+                {% for program in programs %}
+                    <tr>
+                        <td>{{ program.school.name }}</td>
+                        <td>{{ program.department }}</td>
+                        <td>{{ program.degree }}</td>
+                        <td>{{ program.deadline }}</td>
+                        <td>{{ program.days_left }}</td>
+                        <td>{{ program.get_tier_display }}</td>
+                        <td>{{ program.application.get_status_display }}</td>
+                        <td>{{ program.application.materials_done }} / 4</td>
+                        <td>
+                            <a class="button light" href="{% url 'program_edit' program.id %}">Edit</a>
+                            <a class="button light" href="{% url 'application_edit' program.application.id %}">Update application</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>No programs to show.</p>
+        {% endif %}
+    </div>
+{% endblock %}

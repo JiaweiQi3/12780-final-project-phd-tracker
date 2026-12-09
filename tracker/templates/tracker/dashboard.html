@@ -1,0 +1,175 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}Dashboard - PhD Application Tracker{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+    <h1>Dashboard</h1>
+
+    <div class="numbers">
+        <div class="number-box"><div class="big">{{ school_count }}</div>schools</div>
+        <div class="number-box"><div class="big">{{ program_count }}</div>programs</div>
+        <div class="number-box"><div class="big">{{ contact_count }}</div>professors</div>
+    </div>
+
+    <div class="card">
+        <h2>What is next (next {{ upcoming_days }} days)</h2>
+
+        <h3>Deadlines</h3>
+        {% if upcoming_programs %}
+            <table>
+                <tr><th>Program</th><th>Deadline</th><th>Days left</th><th>Status</th></tr>
+                {% for program in upcoming_programs %}
+                    <tr>
+                        <td>{{ program }}</td>
+                        <td>{{ program.deadline }}</td>
+                        <td>{{ program.days_left }}</td>
+                        <td>{{ program.application.get_status_display }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>No deadlines in the next {{ upcoming_days }} days.</p>
+        {% endif %}
+
+        <h3>Reply windows</h3>
+        {% if waiting_contacts %}
+            <table>
+                <tr><th>Professor</th><th>Program</th><th>Sent on</th><th>Reply due</th><th>Days left</th></tr>
+                {% for contact in waiting_contacts %}
+                    <tr>
+                        <td>{{ contact.professor }}</td>
+                        <td>{{ contact.program }}</td>
+                        <td>{{ contact.sent_on }}</td>
+                        <td>{{ contact.reply_due }}</td>
+                        <td>
+                            {% if contact.is_overdue %}
+                                <span class="late">overdue</span>
+                            {% else %}
+                                {{ contact.days_until_reply_due }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>No emails are waiting for a reply.</p>
+        {% endif %}
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Applications by status</h2>
+            <canvas id="statusChart"></canvas>
+        </div>
+        <div class="card">
+            <h2>Days until each deadline</h2>
+            <canvas id="deadlineChart"></canvas>
+        </div>
+        <div class="card">
+            <h2>Materials finished per program</h2>
+            <canvas id="materialsChart"></canvas>
+        </div>
+        <div class="card">
+            <h2>Professors per research area</h2>
+            <canvas id="areaChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Where the schools are</h2>
+        <div id="map"></div>
+    </div>
+
+    {{ chart_data|json_script:"chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Read the numbers that the Django view put on the page.
+        const data = JSON.parse(document.getElementById("chart-data").textContent);
+
+        // Chart 1: applications by status (doughnut).
+        new Chart(document.getElementById("statusChart"), {
+            type: "doughnut",
+            data: {
+                labels: data.status_labels,
+                datasets: [{
+                    data: data.status_counts,
+                    backgroundColor: ["#9aa5b1", "#f2b134", "#3b82c4", "#3aa55d", "#d1495b"]
+                }]
+            }
+        });
+
+        // Chart 2: days until each deadline (bar).
+        new Chart(document.getElementById("deadlineChart"), {
+            type: "bar",
+            data: {
+                labels: data.program_labels,
+                datasets: [{
+                    label: "Days left",
+                    data: data.days_left,
+                    backgroundColor: "#3b82c4"
+                }]
+            },
+            options: {
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Chart 3: materials done and missing (stacked bar).
+        new Chart(document.getElementById("materialsChart"), {
+            type: "bar",
+            data: {
+                labels: data.program_labels,
+                datasets: [
+                    { label: "Done", data: data.materials_done, backgroundColor: "#3aa55d" },
+                    { label: "Missing", data: data.materials_missing, backgroundColor: "#d9dde3" }
+                ]
+            },
+            options: {
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true, max: 4, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+
+        // Chart 4: professors per research area (horizontal bar).
+        new Chart(document.getElementById("areaChart"), {
+            type: "bar",
+            data: {
+                labels: data.area_labels,
+                datasets: [{
+                    label: "Professors",
+                    data: data.area_counts,
+                    backgroundColor: "#f2b134"
+                }]
+            },
+            options: {
+                indexAxis: "y",
+                plugins: { legend: { display: false } },
+                scales: { x: { ticks: { stepSize: 1 } } }
+            }
+        });
+
+        // Map: one marker per school.
+        const map = L.map("map").setView([39.5, -98.35], 4);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 18,
+            attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+
+        for (const school of data.school_markers) {
+            const marker = L.marker([school.lat, school.lon]).addTo(map);
+            marker.bindPopup(
+                "<b>" + school.name + "</b><br>" + school.city + "<br>Programs: " + school.programs
+            );
+        }
+    </script>
+{% endblock %}

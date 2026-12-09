@@ -1,0 +1,79 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}Professors - PhD Application Tracker{% endblock %}
+
+{% block content %}
+    <h1>Professors</h1>
+
+    <p>
+        <a class="button" href="{% url 'contact_add' %}">Add a professor</a>
+    </p>
+
+    <p>
+        The outreach rule: an email must be approved before it can be marked as sent.
+        After sending, the professor has 14 days to reply.
+    </p>
+
+    <form method="get" class="card">
+        <label for="status">Show status:</label>
+        <select name="status" id="status">
+            <option value="">All</option>
+            {% for code, label in status_choices %}
+                <option value="{{ code }}" {% if code == status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Filter</button>
+    </form>
+
+    <div class="card">
+        {% if contacts %}
+            <table>
+                <tr>
+                    <th>Program</th>
+                    <th>Rank</th>
+                    <th>Professor</th>
+                    <th>Research areas</th>
+                    <th>Status</th>
+                    <th>Approved</th>
+                    <th>Sent</th>
+                    <th>Reply due</th>
+                    <th></th>
+                </tr>
+                {% for contact in contacts %}
+                    <tr>
+                        <td>{{ contact.program }}</td>
+                        <td>{{ contact.rank }}</td>
+                        <td>{{ contact.professor }}<br><span class="helptext">{{ contact.title }}</span></td>
+                        <td>
+                            {% for area in contact.research_areas.all %}
+                                {{ area.name }}{% if not forloop.last %}, {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td>{{ contact.get_status_display }}</td>
+                        <td>{{ contact.approved_on|default:"-" }}</td>
+                        <td>{{ contact.sent_on|default:"-" }}</td>
+                        <td>
+                            {{ contact.reply_due|default:"-" }}
+                            {% if contact.is_overdue %}<span class="late">overdue</span>{% endif %}
+                        </td>
+                        <td>
+                            <a class="button light" href="{% url 'contact_edit' contact.id %}">Edit</a>
+                            {% if contact.sent_on is None %}
+                                <form method="post" class="inline" action="{% url 'contact_approve' contact.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit">Approve</button>
+                                </form>
+                                <form method="post" class="inline" action="{% url 'contact_send' contact.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit">Send</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>No professors to show.</p>
+        {% endif %}
+    </div>
+{% endblock %}
