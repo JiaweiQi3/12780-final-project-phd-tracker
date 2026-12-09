@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Virtual environment
+.venv/
+
+# Local database (the container builds its own)
+db.sqlite3
+
+# macOS and editor files
+.DS_Store
+.vscode/
