@@ -23,9 +23,9 @@ class SchoolAdmin(admin.ModelAdmin):
 
 
 class ProgramAdmin(admin.ModelAdmin):
-    list_display = ["school", "department", "degree", "deadline", "tier"]
+    list_display = ["school", "department", "department_abbr", "degree", "deadline", "tier"]
     list_filter = ["tier", "school"]
-    search_fields = ["department", "degree"]
+    search_fields = ["department", "department_abbr", "degree"]
     inlines = [ApplicationInline, ContactInline]
 
 

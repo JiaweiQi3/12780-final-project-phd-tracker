@@ -30,18 +30,32 @@ class Program(models.Model):
     # Many programs belong to one school (many-to-one).
     school = models.ForeignKey(School, on_delete=models.CASCADE)
     department = models.CharField(max_length=200)
+    department_abbr = models.CharField(
+        max_length=20, help_text="Short name of the department, for example ECE"
+    )
     degree = models.CharField(max_length=200)
     deadline = models.DateField()
     tier = models.CharField(max_length=10, choices=TIER_CHOICES, default="match")
     fee = models.PositiveIntegerField(default=0, help_text="Application fee in US dollars")
 
     def __str__(self):
-        return self.school.abbr + " " + self.department
+        return self.school.abbr + " - " + self.department
 
     def days_left(self):
         """Number of days from today until the deadline. Negative if it has passed."""
         difference = self.deadline - date.today()
         return difference.days
+
+    def urgency(self):
+        """A word for how close the deadline is. The pages use it to pick a colour."""
+        days = self.days_left()
+        if days < 0:
+            return "past"
+        if days <= 7:
+            return "urgent"
+        if days <= 14:
+            return "soon"
+        return "later"
 
 
 class Application(models.Model):
@@ -80,6 +94,27 @@ class Application(models.Model):
         if self.transcript_done:
             count = count + 1
         return count
+
+    def was_submitted(self):
+        """True once the application has been sent in, also after a decision."""
+        return self.status in ["submitted", "admitted", "rejected"]
+
+    def materials_percent(self):
+        """Materials finished as a percentage. The progress bar uses it."""
+        return self.materials_done() * 25
+
+    def missing_materials(self):
+        """Names of the materials that are not finished yet."""
+        missing = []
+        if not self.sop_done:
+            missing.append("Statement of purpose")
+        if not self.cv_done:
+            missing.append("CV")
+        if not self.letters_done:
+            missing.append("Recommendation letters")
+        if not self.transcript_done:
+            missing.append("Transcript")
+        return missing
 
 
 class ResearchArea(models.Model):

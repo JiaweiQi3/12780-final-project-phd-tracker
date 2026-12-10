@@ -8,7 +8,7 @@ from .models import Application, Contact, Program
 class ProgramForm(forms.ModelForm):
     class Meta:
         model = Program
-        fields = ["school", "department", "degree", "deadline", "tier", "fee"]
+        fields = ["school", "department", "department_abbr", "degree", "deadline", "tier", "fee"]
         widgets = {
             "deadline": forms.DateInput(attrs={"type": "date"}),
         }
