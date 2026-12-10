@@ -1,0 +1,86 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}Search - PhD Application Tracker{% endblock %}
+
+{% block content %}
+    <h1>Search</h1>
+
+    {% if query == "" %}
+        <div class="card">
+            <p>
+                Type a school, a department, a professor or a research area
+                in the search box at the top and press Enter.
+            </p>
+        </div>
+    {% else %}
+        <p class="intro">Results for "{{ query }}".</p>
+
+        <div class="card">
+            <h2>Programs</h2>
+            {% if programs %}
+                <table>
+                    <tr>
+                        <th>Program</th>
+                        <th>School</th>
+                        <th>Deadline</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                    {% for program in programs %}
+                        <tr>
+                            <td><strong>{{ program.school.abbr }}</strong> - {{ program.department }}</td>
+                            <td>{{ program.school.name }}</td>
+                            <td>{{ program.deadline|date:"M j" }}</td>
+                            <td>
+                                <span class="badge status-{{ program.application.status }}">
+                                    {{ program.application.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a class="button light small" href="{% url 'program_edit' program.id %}">Edit</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% else %}
+                <p>No programs match.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>Professors</h2>
+            {% if contacts %}
+                <table>
+                    <tr>
+                        <th>Professor</th>
+                        <th>Title</th>
+                        <th>Program</th>
+                        <th>Research areas</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                    {% for contact in contacts %}
+                        <tr>
+                            <td><strong>{{ contact.professor }}</strong></td>
+                            <td>{{ contact.title }}</td>
+                            <td>{{ contact.program.school.abbr }} - {{ contact.program.department_abbr }}</td>
+                            <td>
+                                {% for area in contact.research_areas.all %}
+                                    {{ area.name }}{% if not forloop.last %}, {% endif %}
+                                {% endfor %}
+                            </td>
+                            <td>
+                                <span class="badge status-{{ contact.status }}">{{ contact.get_status_display }}</span>
+                            </td>
+                            <td>
+                                <a class="button light small" href="{% url 'contact_edit' contact.id %}">Edit</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% else %}
+                <p>No professors match.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

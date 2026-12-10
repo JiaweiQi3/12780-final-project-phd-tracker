@@ -4,30 +4,66 @@
 
 {% block head %}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
 
 {% block content %}
     <h1>Dashboard</h1>
 
     <div class="numbers">
-        <div class="number-box"><div class="big">{{ school_count }}</div>schools</div>
-        <div class="number-box"><div class="big">{{ program_count }}</div>programs</div>
-        <div class="number-box"><div class="big">{{ contact_count }}</div>professors</div>
+        <div class="number-box">
+            <div class="big">{{ application_term }}</div>
+            <div class="label">application term</div>
+        </div>
+        <div class="number-box">
+            <div class="big">{{ school_count }}</div>
+            <div class="label">schools</div>
+        </div>
+        <div class="number-box">
+            <div class="big">{{ program_count }}</div>
+            <div class="label">programs</div>
+        </div>
+        <div class="number-box">
+            <div class="big">{{ contact_count }}</div>
+            <div class="label">professors</div>
+        </div>
     </div>
 
     <div class="card">
-        <h2>What is next (next {{ upcoming_days }} days)</h2>
+        <h2>Next {{ upcoming_days }} days</h2>
+        <p class="intro">Program deadlines and professor reply windows that fall in this period.</p>
 
         <h3>Deadlines</h3>
         {% if upcoming_programs %}
             <table>
-                <tr><th>Program</th><th>Deadline</th><th>Days left</th><th>Status</th></tr>
+                <tr>
+                    <th>Program</th>
+                    <th>Deadline</th>
+                    <th>Days left</th>
+                    <th>Status</th>
+                    <th>Still missing</th>
+                </tr>
                 {% for program in upcoming_programs %}
                     <tr>
-                        <td>{{ program }}</td>
-                        <td>{{ program.deadline }}</td>
-                        <td>{{ program.days_left }}</td>
-                        <td>{{ program.application.get_status_display }}</td>
+                        <td><strong>{{ program.school.abbr }}</strong> - {{ program.department }}</td>
+                        <td>{{ program.deadline|date:"M j" }}</td>
+                        <td>
+                            <span class="days {{ program.urgency }}">
+                                {{ program.days_left }} day{{ program.days_left|pluralize }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge status-{{ program.application.status }}">
+                                {{ program.application.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if program.application.missing_materials %}
+                                {{ program.application.missing_materials|join:", " }}
+                            {% else %}
+                                <span class="small-text">Nothing, all four are done</span>
+                            {% endif %}
+                        </td>
                     </tr>
                 {% endfor %}
             </table>
@@ -38,18 +74,26 @@
         <h3>Reply windows</h3>
         {% if waiting_contacts %}
             <table>
-                <tr><th>Professor</th><th>Program</th><th>Sent on</th><th>Reply due</th><th>Days left</th></tr>
+                <tr>
+                    <th>Professor</th>
+                    <th>Program</th>
+                    <th>Sent on</th>
+                    <th>Reply due</th>
+                    <th>Days left</th>
+                </tr>
                 {% for contact in waiting_contacts %}
                     <tr>
-                        <td>{{ contact.professor }}</td>
-                        <td>{{ contact.program }}</td>
-                        <td>{{ contact.sent_on }}</td>
-                        <td>{{ contact.reply_due }}</td>
+                        <td><strong>{{ contact.professor }}</strong></td>
+                        <td>{{ contact.program.school.abbr }} - {{ contact.program.department_abbr }}</td>
+                        <td>{{ contact.sent_on|date:"M j" }}</td>
+                        <td>{{ contact.reply_due|date:"M j" }}</td>
                         <td>
                             {% if contact.is_overdue %}
-                                <span class="late">overdue</span>
+                                <span class="days urgent">overdue</span>
                             {% else %}
-                                {{ contact.days_until_reply_due }}
+                                <span class="days soon">
+                                    {{ contact.days_until_reply_due }} day{{ contact.days_until_reply_due|pluralize }}
+                                </span>
                             {% endif %}
                         </td>
                     </tr>
@@ -63,24 +107,24 @@
     <div class="grid">
         <div class="card">
             <h2>Applications by status</h2>
-            <canvas id="statusChart"></canvas>
+            <div class="chart-box"><canvas id="statusChart"></canvas></div>
         </div>
         <div class="card">
-            <h2>Days until each deadline</h2>
-            <canvas id="deadlineChart"></canvas>
+            <h2>Days until each upcoming deadline</h2>
+            <div class="chart-box"><canvas id="deadlineChart"></canvas></div>
         </div>
         <div class="card">
             <h2>Materials finished per program</h2>
-            <canvas id="materialsChart"></canvas>
+            <div class="chart-box"><canvas id="materialsChart"></canvas></div>
         </div>
         <div class="card">
             <h2>Professors per research area</h2>
-            <canvas id="areaChart"></canvas>
+            <div class="chart-box"><canvas id="areaChart"></canvas></div>
         </div>
     </div>
 
     <div class="card">
-        <h2>Where the schools are</h2>
+        <h2>School location map</h2>
         <div id="map"></div>
     </div>
 
@@ -90,9 +134,25 @@
 {% block scripts %}
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- MapLibre draws the sharp map; the small plugin after it lets Leaflet use it. -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
     <script>
         // Read the numbers that the Django view put on the page.
         const data = JSON.parse(document.getElementById("chart-data").textContent);
+
+        // Colours used by the charts. They match the status labels in style.css.
+        const GREY = "#aeaeb2";
+        const ORANGE = "#ff9500";
+        const BLUE = "#007aff";
+        const GREEN = "#34c759";
+        const RED = "#ff3b30";
+        const LIGHT = "rgba(60, 60, 67, 0.14)";
+
+        // Settings shared by all four charts.
+        Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
+        Chart.defaults.color = "#48484a";
+        Chart.defaults.maintainAspectRatio = false;
 
         // Chart 1: applications by status (doughnut).
         new Chart(document.getElementById("statusChart"), {
@@ -101,20 +161,37 @@
                 labels: data.status_labels,
                 datasets: [{
                     data: data.status_counts,
-                    backgroundColor: ["#9aa5b1", "#f2b134", "#3b82c4", "#3aa55d", "#d1495b"]
+                    backgroundColor: [GREY, ORANGE, BLUE, GREEN, RED],
+                    borderColor: "rgba(255, 255, 255, 0.8)"
                 }]
+            },
+            options: {
+                plugins: { legend: { position: "right" } }
             }
         });
 
         // Chart 2: days until each deadline (bar).
+        // Each bar gets a colour for how close the deadline is.
+        const deadlineColours = [];
+        for (const days of data.days_left) {
+            if (days <= 7) {
+                deadlineColours.push(RED);
+            } else if (days <= 14) {
+                deadlineColours.push(ORANGE);
+            } else {
+                deadlineColours.push(BLUE);
+            }
+        }
+
         new Chart(document.getElementById("deadlineChart"), {
             type: "bar",
             data: {
-                labels: data.program_labels,
+                labels: data.deadline_labels,
                 datasets: [{
                     label: "Days left",
                     data: data.days_left,
-                    backgroundColor: "#3b82c4"
+                    backgroundColor: deadlineColours,
+                    borderRadius: 6
                 }]
             },
             options: {
@@ -128,8 +205,8 @@
             data: {
                 labels: data.program_labels,
                 datasets: [
-                    { label: "Done", data: data.materials_done, backgroundColor: "#3aa55d" },
-                    { label: "Missing", data: data.materials_missing, backgroundColor: "#d9dde3" }
+                    { label: "Done", data: data.materials_done, backgroundColor: GREEN, borderRadius: 6 },
+                    { label: "Missing", data: data.materials_missing, backgroundColor: LIGHT, borderRadius: 6 }
                 ]
             },
             options: {
@@ -148,7 +225,8 @@
                 datasets: [{
                     label: "Professors",
                     data: data.area_counts,
-                    backgroundColor: "#f2b134"
+                    backgroundColor: BLUE,
+                    borderRadius: 6
                 }]
             },
             options: {
@@ -160,13 +238,37 @@
 
         // Map: one marker per school.
         const map = L.map("map").setView([39.5, -98.35], 4);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 18,
-            attribution: "&copy; OpenStreetMap contributors"
+
+        // The map comes from OpenFreeMap, which is free and needs no account or key.
+        // It is a "vector" map: the browser draws the land, borders and place names
+        // itself instead of loading ready-made pictures, so it stays sharp on
+        // high-resolution (Retina) screens. "positron" is its light grey style.
+        // The style brings its own credit line, shown in the bottom right corner.
+        L.maplibreGL({
+            style: "https://tiles.openfreemap.org/styles/positron"
         }).addTo(map);
 
+        // A graduation cap drawn as a small picture (SVG):
+        // the flat board on top, the cap under it, and the tassel on the right.
+        const capPicture =
+            '<svg viewBox="0 0 24 24" width="18" height="18">' +
+            '<path d="M12 4 L23 9 L12 14 L1 9 Z" fill="white"/>' +
+            '<path d="M6 11.6 V15.5 C6 17.2 8.7 18.5 12 18.5 C15.3 18.5 18 17.2 18 15.5 V11.6 L12 14.4 Z" fill="white"/>' +
+            '<path d="M21 9.9 V15" stroke="white" stroke-width="1.4"/>' +
+            '<circle cx="21" cy="16.2" r="1.3" fill="white"/>' +
+            '</svg>';
+
+        // Every school uses the same round marker with the cap inside.
+        // Its look is set by the "school-marker" styles in style.css.
+        const capIcon = L.divIcon({
+            className: "school-marker",
+            html: '<div class="school-marker-circle">' + capPicture + '</div>',
+            iconSize: [34, 34],
+            popupAnchor: [0, -18]
+        });
+
         for (const school of data.school_markers) {
-            const marker = L.marker([school.lat, school.lon]).addTo(map);
+            const marker = L.marker([school.lat, school.lon], { icon: capIcon }).addTo(map);
             marker.bindPopup(
                 "<b>" + school.name + "</b><br>" + school.city + "<br>Programs: " + school.programs
             );

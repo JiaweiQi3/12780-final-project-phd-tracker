@@ -1,3 +1,4 @@
+import csv
 from datetime import date, timedelta
 
 from django.contrib import messages
@@ -12,6 +13,10 @@ from .models import Application, Contact, Program, ResearchArea, School
 
 # The dashboard lists things that are due within this many days.
 UPCOMING_DAYS = 14
+
+# The term that all of these applications are for. Every deadline belongs
+# to this one application cycle, so the pages show dates without the year.
+APPLICATION_TERM = "Fall 2027"
 
 
 def dashboard(request):
@@ -33,15 +38,20 @@ def dashboard(request):
         status_labels.append(label)
         status_counts.append(Application.objects.filter(status=code).count())
 
-    # Chart 2: days left until each deadline.
+    # Chart 2: days left until each deadline that has not passed yet.
+    # The label is the short name of the school, so that it fits under a bar.
+    deadline_labels = []
+    days_left = []
+    for program in Program.objects.filter(deadline__gte=today).order_by("deadline"):
+        deadline_labels.append(program.school.abbr)
+        days_left.append(program.days_left())
+
     # Chart 3: materials done and missing for each program.
     program_labels = []
-    days_left = []
     materials_done = []
     materials_missing = []
     for program in Program.objects.order_by("deadline"):
-        program_labels.append(str(program))
-        days_left.append(program.days_left())
+        program_labels.append(program.school.abbr)
         application = Application.objects.filter(program=program).first()
         if application is None:
             done = 0
@@ -73,8 +83,9 @@ def dashboard(request):
     chart_data = {
         "status_labels": status_labels,
         "status_counts": status_counts,
-        "program_labels": program_labels,
+        "deadline_labels": deadline_labels,
         "days_left": days_left,
+        "program_labels": program_labels,
         "materials_done": materials_done,
         "materials_missing": materials_missing,
         "area_labels": area_labels,
@@ -86,10 +97,12 @@ def dashboard(request):
         "upcoming_programs": upcoming_programs,
         "waiting_contacts": waiting_contacts,
         "upcoming_days": UPCOMING_DAYS,
+        "application_term": APPLICATION_TERM,
         "program_count": Program.objects.count(),
         "contact_count": Contact.objects.count(),
         "school_count": School.objects.count(),
         "chart_data": chart_data,
+        "active_page": "dashboard",
     }
     return render(request, "tracker/dashboard.html", context)
 
@@ -111,6 +124,7 @@ def program_list(request):
         "programs": programs,
         "status": status,
         "status_choices": Application.STATUS_CHOICES,
+        "active_page": "programs",
     }
     return render(request, "tracker/program_list.html", context)
 
@@ -127,7 +141,7 @@ def program_add(request):
     else:
         form = ProgramForm()
 
-    context = {"form": form, "title": "Add a program"}
+    context = {"form": form, "title": "Add a program", "active_page": "programs"}
     return render(request, "tracker/form.html", context)
 
 
@@ -143,7 +157,7 @@ def program_edit(request, program_id):
     else:
         form = ProgramForm(instance=program)
 
-    context = {"form": form, "title": "Edit " + str(program)}
+    context = {"form": form, "title": "Edit " + str(program), "active_page": "programs"}
     return render(request, "tracker/form.html", context)
 
 
@@ -159,7 +173,7 @@ def application_edit(request, application_id):
     else:
         form = ApplicationForm(instance=application)
 
-    context = {"form": form, "title": str(application)}
+    context = {"form": form, "title": str(application), "active_page": "programs"}
     return render(request, "tracker/form.html", context)
 
 
@@ -175,6 +189,7 @@ def contact_list(request):
         "contacts": contacts,
         "status": status,
         "status_choices": Contact.STATUS_CHOICES,
+        "active_page": "contacts",
     }
     return render(request, "tracker/contact_list.html", context)
 
@@ -189,7 +204,7 @@ def contact_add(request):
     else:
         form = ContactForm()
 
-    context = {"form": form, "title": "Add a professor"}
+    context = {"form": form, "title": "Add a professor", "active_page": "contacts"}
     return render(request, "tracker/form.html", context)
 
 
@@ -205,7 +220,7 @@ def contact_edit(request, contact_id):
     else:
         form = ContactForm(instance=contact)
 
-    context = {"form": form, "title": "Edit " + contact.professor}
+    context = {"form": form, "title": "Edit " + contact.professor, "active_page": "contacts"}
     return render(request, "tracker/form.html", context)
 
 
@@ -228,22 +243,47 @@ def contact_send(request, contact_id):
     return redirect("contact_list")
 
 
-def make_header_bold(sheet):
-    """Make the first row of a sheet bold and keep it visible when scrolling."""
-    for cell in sheet[1]:
-        cell.font = Font(bold=True)
-    sheet.freeze_panes = "A2"
+# ---------- Search ----------
+
+def search(request):
+    # The text typed into the search box in the top bar.
+    query = request.GET.get("q", "").strip()
+
+    programs = []
+    contacts = []
+    if query != "":
+        # A program matches when the text is part of the school's name,
+        # the school's short name, the department, or its short name.
+        # "|" joins the four searches into one list.
+        programs = (
+            Program.objects.filter(school__name__icontains=query)
+            | Program.objects.filter(school__abbr__icontains=query)
+            | Program.objects.filter(department__icontains=query)
+            | Program.objects.filter(department_abbr__icontains=query)
+        )
+        programs = programs.distinct().order_by("deadline")
+
+        # A professor matches by name or by research area.
+        contacts = (
+            Contact.objects.filter(professor__icontains=query)
+            | Contact.objects.filter(research_areas__name__icontains=query)
+        )
+        contacts = contacts.distinct().order_by("professor")
+
+    context = {
+        "query": query,
+        "programs": programs,
+        "contacts": contacts,
+        "active_page": "search",
+    }
+    return render(request, "tracker/search.html", context)
 
 
-def export_xlsx(request):
-    workbook = Workbook()
+# ---------- Export ----------
 
-    # Sheet 1: programs with their application status.
-    programs_sheet = workbook.active
-    programs_sheet.title = "Programs"
-    programs_sheet.append(
-        ["School", "Department", "Degree", "Deadline", "Tier", "Fee", "Status", "Materials done"]
-    )
+def program_rows():
+    """The programs as rows of a table. The first row is the header."""
+    rows = [["School", "Department", "Degree", "Deadline", "Tier", "Fee", "Status", "Materials done"]]
     for program in Program.objects.order_by("deadline"):
         application = Application.objects.filter(program=program).first()
         if application is None:
@@ -252,7 +292,7 @@ def export_xlsx(request):
         else:
             status = application.get_status_display()
             done = application.materials_done()
-        programs_sheet.append(
+        rows.append(
             [
                 program.school.name,
                 program.department,
@@ -264,18 +304,19 @@ def export_xlsx(request):
                 done,
             ]
         )
-    make_header_bold(programs_sheet)
+    return rows
 
-    # Sheet 2: professors.
-    contacts_sheet = workbook.create_sheet("Contacts")
-    contacts_sheet.append(
+
+def contact_rows():
+    """The professors as rows of a table. The first row is the header."""
+    rows = [
         ["School", "Department", "Professor", "Title", "Rank", "Status", "Sent on", "Reply due", "Research areas"]
-    )
+    ]
     for contact in Contact.objects.order_by("program__school__abbr", "rank"):
         area_names = []
         for area in contact.research_areas.all():
             area_names.append(area.name)
-        contacts_sheet.append(
+        rows.append(
             [
                 contact.program.school.name,
                 contact.program.department,
@@ -288,6 +329,31 @@ def export_xlsx(request):
                 ", ".join(area_names),
             ]
         )
+    return rows
+
+
+def make_header_bold(sheet):
+    """Make the first row of a sheet bold and keep it visible when scrolling."""
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    sheet.freeze_panes = "A2"
+
+
+def export_xlsx(request):
+    """One Excel file with three sheets."""
+    workbook = Workbook()
+
+    # Sheet 1: programs with their application status.
+    programs_sheet = workbook.active
+    programs_sheet.title = "Programs"
+    for row in program_rows():
+        programs_sheet.append(row)
+    make_header_bold(programs_sheet)
+
+    # Sheet 2: professors.
+    contacts_sheet = workbook.create_sheet("Contacts")
+    for row in contact_rows():
+        contacts_sheet.append(row)
     make_header_bold(contacts_sheet)
 
     # Sheet 3: a small summary.
@@ -307,3 +373,21 @@ def export_xlsx(request):
     response["Content-Disposition"] = 'attachment; filename="phd_tracker.xlsx"'
     workbook.save(response)
     return response
+
+
+def csv_response(rows, filename):
+    """Turn rows into a CSV file that the browser downloads."""
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="' + filename + '"'
+    writer = csv.writer(response)
+    for row in rows:
+        writer.writerow(row)
+    return response
+
+
+def export_programs_csv(request):
+    return csv_response(program_rows(), "programs.csv")
+
+
+def export_contacts_csv(request):
+    return csv_response(contact_rows(), "professors.csv")

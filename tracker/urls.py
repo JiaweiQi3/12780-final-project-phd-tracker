@@ -13,5 +13,8 @@ urlpatterns = [
     path("contacts/<int:contact_id>/edit/", views.contact_edit, name="contact_edit"),
     path("contacts/<int:contact_id>/approve/", views.contact_approve, name="contact_approve"),
     path("contacts/<int:contact_id>/send/", views.contact_send, name="contact_send"),
+    path("search/", views.search, name="search"),
     path("export/", views.export_xlsx, name="export_xlsx"),
+    path("export/programs.csv", views.export_programs_csv, name="export_programs_csv"),
+    path("export/professors.csv", views.export_contacts_csv, name="export_contacts_csv"),
 ]

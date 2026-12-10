@@ -3,13 +3,12 @@
 {% block title %}Programs - PhD Application Tracker{% endblock %}
 
 {% block content %}
-    <h1>Programs</h1>
-
-    <p>
+    <div class="page-head">
+        <h1>Programs</h1>
         <a class="button" href="{% url 'program_add' %}">Add a program</a>
-    </p>
+    </div>
 
-    <form method="get" class="card">
+    <form method="get" class="card filter-bar">
         <label for="status">Show status:</label>
         <select name="status" id="status">
             <option value="">All</option>
@@ -17,16 +16,14 @@
                 <option value="{{ code }}" {% if code == status %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
-        <button type="submit">Filter</button>
+        <button type="submit" class="light">Filter</button>
     </form>
 
     <div class="card">
         {% if programs %}
             <table>
                 <tr>
-                    <th>School</th>
-                    <th>Department</th>
-                    <th>Degree</th>
+                    <th>Program</th>
                     <th>Deadline</th>
                     <th>Days left</th>
                     <th>Tier</th>
@@ -36,17 +33,37 @@
                 </tr>
                 {% for program in programs %}
                     <tr>
-                        <td>{{ program.school.name }}</td>
-                        <td>{{ program.department }}</td>
-                        <td>{{ program.degree }}</td>
-                        <td>{{ program.deadline }}</td>
-                        <td>{{ program.days_left }}</td>
-                        <td>{{ program.get_tier_display }}</td>
-                        <td>{{ program.application.get_status_display }}</td>
-                        <td>{{ program.application.materials_done }} / 4</td>
+                        <!-- This page is about programs: short school name, full program name. -->
+                        <td><strong>{{ program.school.abbr }}</strong> - {{ program.department }}</td>
+                        <td>{{ program.deadline|date:"M j" }}</td>
                         <td>
-                            <a class="button light" href="{% url 'program_edit' program.id %}">Edit</a>
-                            <a class="button light" href="{% url 'application_edit' program.application.id %}">Update application</a>
+                            {% if program.days_left >= 0 %}
+                                <span class="days {{ program.urgency }}">
+                                    {{ program.days_left }} day{{ program.days_left|pluralize }}
+                                </span>
+                            {% elif program.application.was_submitted %}
+                                <span class="days past">submitted</span>
+                            {% else %}
+                                <span class="days urgent">missed</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ program.get_tier_display }}</td>
+                        <td>
+                            <span class="badge status-{{ program.application.status }}">
+                                {{ program.application.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-fill" style="width: {{ program.application.materials_percent }}%"></div>
+                            </div>
+                            <span class="small-text">{{ program.application.materials_done }} / 4</span>
+                        </td>
+                        <td>
+                            <div class="actions">
+                                <a class="button light small" href="{% url 'program_edit' program.id %}">Edit</a>
+                                <a class="button light small" href="{% url 'application_edit' program.application.id %}">Update application</a>
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}

@@ -3,18 +3,17 @@
 {% block title %}Professors - PhD Application Tracker{% endblock %}
 
 {% block content %}
-    <h1>Professors</h1>
-
-    <p>
+    <div class="page-head">
+        <h1>Professors</h1>
         <a class="button" href="{% url 'contact_add' %}">Add a professor</a>
-    </p>
+    </div>
 
-    <p>
+    <p class="intro">
         The outreach rule: an email must be approved before it can be marked as sent.
         After sending, the professor has 14 days to reply.
     </p>
 
-    <form method="get" class="card">
+    <form method="get" class="card filter-bar">
         <label for="status">Show status:</label>
         <select name="status" id="status">
             <option value="">All</option>
@@ -22,52 +21,62 @@
                 <option value="{{ code }}" {% if code == status %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
-        <button type="submit">Filter</button>
+        <button type="submit" class="light">Filter</button>
     </form>
 
     <div class="card">
         {% if contacts %}
             <table>
                 <tr>
+                    <th>Professor</th>
                     <th>Program</th>
                     <th>Rank</th>
-                    <th>Professor</th>
                     <th>Research areas</th>
                     <th>Status</th>
-                    <th>Approved</th>
                     <th>Sent</th>
                     <th>Reply due</th>
                     <th></th>
                 </tr>
                 {% for contact in contacts %}
                     <tr>
-                        <td>{{ contact.program }}</td>
+                        <!-- This page is about professors: the name comes first,
+                             the school and the department use their short names.
+                             The title is on the Edit page and in the search results. -->
+                        <td><strong>{{ contact.professor }}</strong></td>
+                        <td>{{ contact.program.school.abbr }} - {{ contact.program.department_abbr }}</td>
                         <td>{{ contact.rank }}</td>
-                        <td>{{ contact.professor }}<br><span class="helptext">{{ contact.title }}</span></td>
                         <td>
                             {% for area in contact.research_areas.all %}
                                 {{ area.name }}{% if not forloop.last %}, {% endif %}
                             {% endfor %}
                         </td>
-                        <td>{{ contact.get_status_display }}</td>
-                        <td>{{ contact.approved_on|default:"-" }}</td>
-                        <td>{{ contact.sent_on|default:"-" }}</td>
                         <td>
-                            {{ contact.reply_due|default:"-" }}
-                            {% if contact.is_overdue %}<span class="late">overdue</span>{% endif %}
+                            <span class="badge status-{{ contact.status }}">{{ contact.get_status_display }}</span>
+                        </td>
+                        <td>{{ contact.sent_on|date:"M j"|default:"-" }}</td>
+                        <td>
+                            {{ contact.reply_due|date:"M j"|default:"-" }}
+                            {% if contact.is_overdue %}
+                                <span class="days urgent">overdue</span>
+                            {% endif %}
                         </td>
                         <td>
-                            <a class="button light" href="{% url 'contact_edit' contact.id %}">Edit</a>
-                            {% if contact.sent_on is None %}
-                                <form method="post" class="inline" action="{% url 'contact_approve' contact.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit">Approve</button>
-                                </form>
-                                <form method="post" class="inline" action="{% url 'contact_send' contact.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit">Send</button>
-                                </form>
-                            {% endif %}
+                            <div class="actions">
+                                <a class="button light small" href="{% url 'contact_edit' contact.id %}">Edit</a>
+                                <!-- Only the next step of the outreach rule is shown:
+                                     first Approve, and once approved, Send. -->
+                                {% if contact.approved_on is None %}
+                                    <form method="post" class="inline" action="{% url 'contact_approve' contact.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="light small">Approve</button>
+                                    </form>
+                                {% elif contact.sent_on is None %}
+                                    <form method="post" class="inline" action="{% url 'contact_send' contact.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="small">Send</button>
+                                    </form>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}

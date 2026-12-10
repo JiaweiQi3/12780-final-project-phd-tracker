@@ -1,139 +1,52 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}PhD Application Tracker{% endblock %}</title>
-    <style>
-        body {
-            font-family: Arial, Helvetica, sans-serif;
-            margin: 0;
-            background: #f4f5f7;
-            color: #222;
-        }
-        nav {
-            background: #1f3a5f;
-            padding: 12px 24px;
-        }
-        nav a {
-            color: white;
-            text-decoration: none;
-            margin-right: 20px;
-        }
-        nav a:hover {
-            text-decoration: underline;
-        }
-        nav .brand {
-            font-weight: bold;
-        }
-        main {
-            max-width: 1100px;
-            margin: 24px auto;
-            padding: 0 16px;
-        }
-        .card {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 20px;
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-        @media (max-width: 800px) {
-            .grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        .numbers {
-            display: flex;
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .number-box {
-            flex: 1;
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            padding: 12px 16px;
-        }
-        .number-box .big {
-            font-size: 28px;
-            font-weight: bold;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        th, td {
-            text-align: left;
-            padding: 8px;
-            border-bottom: 1px solid #e3e3e3;
-            vertical-align: top;
-        }
-        th {
-            background: #eef1f5;
-        }
-        .button, button {
-            display: inline-block;
-            background: #1f3a5f;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            padding: 6px 12px;
-            font-size: 14px;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .button.light, button.light {
-            background: #6b7a90;
-        }
-        form.inline {
-            display: inline;
-        }
-        .message {
-            padding: 10px 14px;
-            border-radius: 4px;
-            margin-bottom: 16px;
-            background: #dff3e3;
-        }
-        .message.error {
-            background: #f9dede;
-        }
-        .late {
-            color: #b00020;
-            font-weight: bold;
-        }
-        .errorlist {
-            color: #b00020;
-            margin: 4px 0;
-            padding-left: 18px;
-        }
-        .form-table th {
-            width: 220px;
-            background: none;
-        }
-        .helptext {
-            color: #666;
-            font-size: 13px;
-        }
-        #map {
-            height: 380px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'tracker/style.css' %}">
     {% block head %}{% endblock %}
 </head>
 <body>
     <nav>
-        <a class="brand" href="{% url 'dashboard' %}">PhD Application Tracker</a>
-        <a href="{% url 'dashboard' %}">Dashboard</a>
-        <a href="{% url 'program_list' %}">Programs</a>
-        <a href="{% url 'contact_list' %}">Professors</a>
-        <a href="{% url 'export_xlsx' %}">Export to Excel</a>
-        <a href="{% url 'admin:index' %}">Admin</a>
+        <!-- The sliding highlight sits in its own layer. The layer has the shape
+             of the bar and cuts the highlight off when it springs past the edge. -->
+        <div class="pill-track">
+            <span class="nav-pill" id="nav-pill"></span>
+        </div>
+
+        <!-- The site title. It is not a menu item, so the highlight never goes to it. -->
+        <a class="brand" href="{% url 'dashboard' %}">
+            <span class="brand-mark"></span>
+            PhD Tracker
+        </a>
+
+        <!-- The pages. Everything with the class "menu-link" gets the sliding highlight. -->
+        <a href="{% url 'dashboard' %}" class="menu-link {% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{% url 'program_list' %}" class="menu-link {% if active_page == 'programs' %}active{% endif %}">Programs</a>
+        <a href="{% url 'contact_list' %}" class="menu-link {% if active_page == 'contacts' %}active{% endif %}">Professors</a>
+
+        <!-- Search. It takes the space that is left. Pressing Enter opens the results page. -->
+        <form class="nav-search" method="get" action="{% url 'search' %}">
+            <input type="text" name="q" value="{{ query }}"
+                   placeholder="Search schools, departments, professors, research areas"
+                   aria-label="Search">
+        </form>
+
+        <!-- Export. The list of formats shows while the mouse is over "Export". -->
+        <div class="menu-link export" tabindex="0">
+            Export
+            <div class="export-menu">
+                <div class="export-list">
+                    <a href="{% url 'export_xlsx' %}">Excel workbook (.xlsx)</a>
+                    <a href="{% url 'export_programs_csv' %}">Programs (.csv)</a>
+                    <a href="{% url 'export_contacts_csv' %}">Professors (.csv)</a>
+                </div>
+            </div>
+        </div>
+
+        <a href="{% url 'admin:index' %}" class="menu-link">Admin</a>
     </nav>
     <main>
         {% for message in messages %}
@@ -141,6 +54,53 @@
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
+
+    <script>
+        // The sliding highlight in the top menu.
+        const nav = document.querySelector("nav");
+        const pill = document.getElementById("nav-pill");
+        const menuLinks = nav.querySelectorAll(".menu-link");
+        const activeLink = nav.querySelector(".menu-link.active");
+
+        // Put the highlight exactly behind one menu item and make it visible.
+        function movePillTo(link) {
+            pill.style.left = link.offsetLeft + "px";
+            pill.style.top = link.offsetTop + "px";
+            pill.style.width = link.offsetWidth + "px";
+            pill.style.height = link.offsetHeight + "px";
+            pill.style.opacity = "1";
+        }
+
+        // Go back to the page we are on. A page that is not in the menu,
+        // such as the search results, has no item to go back to, so hide it.
+        function movePillHome() {
+            if (activeLink) {
+                movePillTo(activeLink);
+            } else {
+                pill.style.opacity = "0";
+            }
+        }
+
+        // When the mouse enters a menu item, slide the highlight to it.
+        for (const link of menuLinks) {
+            link.addEventListener("mouseenter", function () {
+                movePillTo(link);
+            });
+        }
+
+        // When the mouse leaves the menu, slide back.
+        nav.addEventListener("mouseleave", movePillHome);
+
+        // If the window changes size the items move, so place it again.
+        window.addEventListener("resize", movePillHome);
+
+        // Place the highlight when the page opens. The animation is switched on
+        // a moment later, so the highlight does not fly in from the corner.
+        movePillHome();
+        setTimeout(function () {
+            pill.classList.add("animated");
+        }, 100);
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
