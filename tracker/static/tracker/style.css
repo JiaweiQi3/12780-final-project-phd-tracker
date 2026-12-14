@@ -680,4 +680,43 @@ textarea:focus {
     nav {
         border-radius: 24px;
     }
+
+    /* The status list shrinks so that the filter bar fits the screen. */
+    .filter-bar label {
+        white-space: nowrap;
+    }
+
+    .filter-bar select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    /* In forms, each label goes above its field, and the field fills the card. */
+    .form-table,
+    .form-table tbody,
+    .form-table tr,
+    .form-table th,
+    .form-table td {
+        display: block;
+        width: auto;
+    }
+
+    .form-table th {
+        padding: 12px 0 4px;
+    }
+
+    .form-table td {
+        padding: 0;
+        white-space: normal;
+    }
+
+    .form-table input[type="text"],
+    .form-table input[type="number"],
+    .form-table input[type="date"],
+    .form-table input[type="url"],
+    .form-table select,
+    .form-table textarea {
+        width: 100%;
+        min-width: 0;
+    }
 }

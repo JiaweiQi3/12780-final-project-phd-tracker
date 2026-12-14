@@ -252,22 +252,32 @@ def search(request):
     programs = []
     contacts = []
     if query != "":
-        # A program matches when the text is part of the school's name,
-        # the school's short name, the department, or its short name.
-        # "|" joins the four searches into one list.
-        programs = (
-            Program.objects.filter(school__name__icontains=query)
-            | Program.objects.filter(school__abbr__icontains=query)
-            | Program.objects.filter(department__icontains=query)
-            | Program.objects.filter(department_abbr__icontains=query)
-        )
-        programs = programs.distinct().order_by("deadline")
+        schools = School.objects.filter(abbr__iexact=query)
+        if schools.exists():
+            # The text is exactly a school's short name, for example MIT.
+            # Show only that school, or "mit" would also find "Unit commitment".
+            programs = Program.objects.filter(school__in=schools)
+            contacts = Contact.objects.filter(program__in=programs)
+        else:
+            # A program matches when the text is part of the school's name,
+            # the school's short name, the department, or its short name.
+            # "|" joins the searches into one list.
+            programs = (
+                Program.objects.filter(school__name__icontains=query)
+                | Program.objects.filter(school__abbr__icontains=query)
+                | Program.objects.filter(department__icontains=query)
+                | Program.objects.filter(department_abbr__icontains=query)
+            )
+            # A professor matches by name or research area,
+            # or by working in one of the programs found above.
+            contacts = (
+                Contact.objects.filter(professor__icontains=query)
+                | Contact.objects.filter(research_areas__name__icontains=query)
+                | Contact.objects.filter(program__in=programs)
+            )
 
-        # A professor matches by name or by research area.
-        contacts = (
-            Contact.objects.filter(professor__icontains=query)
-            | Contact.objects.filter(research_areas__name__icontains=query)
-        )
+        programs = programs.select_related("school", "application").distinct().order_by("deadline")
+        contacts = contacts.select_related("program__school").prefetch_related("research_areas")
         contacts = contacts.distinct().order_by("professor")
 
     context = {
@@ -309,7 +319,7 @@ def program_rows():
 def contact_rows():
     """The professors as rows of a table. The first row is the header."""
     rows = [
-        ["School", "Department", "Professor", "Title", "Rank", "Status", "Sent on", "Reply due", "Research areas"]
+        ["School", "Department", "Professor", "Title", "Rank", "Status", "Sent on", "Follow up on", "Research areas"]
     ]
     contacts = Contact.objects.select_related("program__school").prefetch_related("research_areas")
     for contact in contacts.order_by("program__school__abbr", "rank"):

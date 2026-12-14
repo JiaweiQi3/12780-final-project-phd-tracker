@@ -30,8 +30,8 @@
     </div>
 
     <div class="card">
-        <h2>Next {{ upcoming_days }} days</h2>
-        <p class="intro">Program deadlines and professor reply windows that fall in this period.</p>
+        <h2>Deadlines and follow-ups</h2>
+        <p class="intro">Program deadlines in the next {{ upcoming_days }} days, and emails to follow up on soon or already overdue.</p>
 
         <h3>Deadlines</h3>
         {% if upcoming_programs %}
@@ -63,7 +63,7 @@
                             {% elif program.application.missing_materials %}
                                 {{ program.application.missing_materials|join:", " }}
                             {% else %}
-                                <span class="small-text">Nothing, all four are done</span>
+                                <span class="small-text">All complete</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -73,14 +73,14 @@
             <p>No deadlines in the next {{ upcoming_days }} days.</p>
         {% endif %}
 
-        <h3>Reply windows</h3>
+        <h3>Follow-ups</h3>
         {% if waiting_contacts %}
             <table>
                 <tr>
                     <th>Professor</th>
                     <th>Program</th>
                     <th>Sent on</th>
-                    <th>Reply due</th>
+                    <th>Follow up on</th>
                     <th>Days left</th>
                 </tr>
                 {% for contact in waiting_contacts %}

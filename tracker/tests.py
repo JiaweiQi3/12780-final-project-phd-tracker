@@ -458,6 +458,42 @@ def test_search_finds_programs_and_professors(client):
     assert list(response.context["contacts"]) == []
 
 
+@pytest.mark.django_db
+def test_search_by_school_short_name_finds_only_that_school(client):
+    # A professor at another school who works on "Unit commitment".
+    other_program = make_program()
+    area = ResearchArea.objects.create(name="Unit commitment")
+    other = Contact.objects.create(program=other_program, professor="Dr. Other")
+    other.research_areas.add(area)
+
+    mit = School.objects.create(
+        name="Massachusetts Institute of Technology", abbr="MIT",
+        city="Cambridge", state="MA", lat=42.36, lon=-71.09,
+    )
+    mit_program = Program.objects.create(
+        school=mit, department="Electrical Engineering", department_abbr="EECS",
+        degree="PhD", deadline=date.today() + timedelta(days=20),
+    )
+    mit_professor = Contact.objects.create(program=mit_program, professor="Dr. Lee")
+
+    response = client.get(reverse("search"), {"q": "mit"})
+
+    assert list(response.context["programs"]) == [mit_program]
+    assert list(response.context["contacts"]) == [mit_professor]
+
+
+@pytest.mark.django_db
+def test_search_finds_professors_by_school_and_department(client):
+    program = make_program()
+    contact = Contact.objects.create(program=program, professor="Dr. Test")
+
+    response = client.get(reverse("search"), {"q": "test university"})
+    assert list(response.context["contacts"]) == [contact]
+
+    response = client.get(reverse("search"), {"q": "civil"})
+    assert list(response.context["contacts"]) == [contact]
+
+
 # ---------- Sample data ----------
 
 @pytest.mark.django_db

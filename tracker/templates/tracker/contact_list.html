@@ -9,8 +9,8 @@
     </div>
 
     <p class="intro">
-        The outreach rule: an email must be approved before it can be marked as sent.
-        After sending, the professor has 14 days to reply.
+        Approve the draft here. After you email the professor, click Mark as sent.
+        The tracker flags unanswered emails after 14 days.
     </p>
 
     <form method="get" class="card filter-bar">
@@ -34,7 +34,7 @@
                     <th>Research areas</th>
                     <th>Status</th>
                     <th>Sent</th>
-                    <th>Reply due</th>
+                    <th>Follow up on</th>
                     <th></th>
                 </tr>
                 {% for contact in contacts %}
@@ -64,7 +64,7 @@
                             <div class="actions">
                                 <a class="button light small" href="{% url 'contact_edit' contact.id %}">Edit</a>
                                 <!-- Only the next step of the outreach rule is shown:
-                                     first Approve, and once approved, Send. -->
+                                     first Approve, and once approved, Mark as sent. -->
                                 {% if contact.approved_on is None %}
                                     <form method="post" class="inline" action="{% url 'contact_approve' contact.id %}">
                                         {% csrf_token %}
@@ -73,7 +73,7 @@
                                 {% elif contact.sent_on is None %}
                                     <form method="post" class="inline" action="{% url 'contact_send' contact.id %}">
                                         {% csrf_token %}
-                                        <button type="submit" class="small">Send</button>
+                                        <button type="submit" class="small">Mark as sent</button>
                                     </form>
                                 {% endif %}
                             </div>
