@@ -1,0 +1,36 @@
+name: Build and publish container
+
+# Run this every time new commits are pushed to the main branch.
+on:
+  push:
+    branches: [main]
+
+# The job needs permission to publish a package for this repository.
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Work out the image name (it must be lowercase)
+        run: echo "IMAGE=ghcr.io/$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Build the container
+        run: >
+          docker build
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          -t $IMAGE:latest .
+
+      - name: Run the tests inside the container
+        run: docker run --rm $IMAGE:latest pytest
+
+      - name: Log in to the GitHub container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Publish the container to the repository's Packages
+        run: docker push $IMAGE:latest
