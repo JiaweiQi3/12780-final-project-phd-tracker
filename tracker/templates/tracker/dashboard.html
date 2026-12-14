@@ -58,7 +58,9 @@
                             </span>
                         </td>
                         <td>
-                            {% if program.application.missing_materials %}
+                            {% if not program.application %}
+                                <span class="small-text">No application record</span>
+                            {% elif program.application.missing_materials %}
                                 {{ program.application.missing_materials|join:", " }}
                             {% else %}
                                 <span class="small-text">Nothing, all four are done</span>

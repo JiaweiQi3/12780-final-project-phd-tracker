@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -160,8 +161,40 @@ class Contact(models.Model):
     def __str__(self):
         return self.professor
 
+    def clean(self):
+        """Keep the status in step with the approval and send dates.
+
+        The web forms and the admin both run this check, so neither of them
+        can skip the Approve and Send steps.
+        """
+        approved = self.approved_on is not None
+        sent = self.sent_on is not None
+        not_sent_yet = self.status in ["queued", "drafted"]
+
+        if self.status == "queued" and approved:
+            raise ValidationError("This email is already approved, so it cannot go back to Queued.")
+        if self.status != "queued" and not approved:
+            raise ValidationError("Approve the email first.")
+        if not_sent_yet and sent:
+            raise ValidationError("This email is already marked as sent.")
+        if not not_sent_yet and not sent:
+            raise ValidationError("Mark the email as sent first.")
+
+        if self.replied_on is not None:
+            if not sent:
+                raise ValidationError("A reply date needs a send date.")
+            if self.replied_on < self.sent_on:
+                raise ValidationError("The reply date cannot be before the send date.")
+
+        if sent:
+            self.reply_due = self.sent_on + timedelta(days=self.REPLY_WINDOW_DAYS)
+            if self.status == "timed_out" and date.today() <= self.reply_due:
+                raise ValidationError("The 14-day reply window has not ended yet.")
+
     def approve(self):
         """Record that the email to this professor was approved today."""
+        if self.approved_on is not None:
+            raise ValueError("This email is already approved.")
         self.approved_on = date.today()
         self.status = "drafted"
         self.save()
@@ -170,6 +203,8 @@ class Contact(models.Model):
         """Mark the email as sent. It must be approved first."""
         if self.approved_on is None:
             raise ValueError("This email has not been approved yet.")
+        if self.sent_on is not None:
+            raise ValueError("This email is already marked as sent.")
         self.sent_on = date.today()
         self.reply_due = self.sent_on + timedelta(days=self.REPLY_WINDOW_DAYS)
         self.status = "sent"

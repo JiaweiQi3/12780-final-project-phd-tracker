@@ -59,6 +59,12 @@ class ContactForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A professor who was just added has not been emailed yet.
+        if self.instance.pk is None:
+            self.fields["status"].choices = [("queued", "Queued"), ("drafted", "Drafted")]
+
     def clean(self):
         cleaned_data = super().clean()
         program = cleaned_data.get("program")
@@ -73,9 +79,9 @@ class ContactForm(forms.ModelForm):
             if others.exists():
                 self.add_error("rank", "Another professor in this program already has this rank.")
 
-        # "Sent" can only be reached with the Approve and Send buttons,
-        # so the approval rule cannot be skipped from this form.
-        if status == "sent" and self.instance.sent_on is None:
-            self.add_error("status", "Use the Approve and Send buttons on the professor list.")
+        # Picking "Drafted" here counts as approving the email today, the same
+        # as the Approve button. Contact.clean() checks the other statuses.
+        if status == "drafted" and self.instance.approved_on is None:
+            self.instance.approved_on = date.today()
 
         return cleaned_data

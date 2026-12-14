@@ -15,6 +15,7 @@ class ApplicationInline(admin.StackedInline):
     """Lets me edit a program's application on the program page."""
 
     model = Application
+    can_delete = False
 
 
 class SchoolAdmin(admin.ModelAdmin):
@@ -28,6 +29,12 @@ class ProgramAdmin(admin.ModelAdmin):
     search_fields = ["department", "department_abbr", "degree"]
     inlines = [ApplicationInline, ContactInline]
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # Django skips the application form when it was left unchanged,
+        # so make sure every program still ends up with an application.
+        Application.objects.get_or_create(program=form.instance)
+
 
 class ApplicationAdmin(admin.ModelAdmin):
     list_display = ["program", "status", "submitted_on", "materials_done"]
@@ -38,6 +45,8 @@ class ContactAdmin(admin.ModelAdmin):
     list_display = ["professor", "program", "rank", "status", "sent_on", "reply_due"]
     list_filter = ["status", "program__school"]
     search_fields = ["professor"]
+    # Always 14 days after the send date, see Contact.clean().
+    readonly_fields = ["reply_due"]
 
 
 class ResearchAreaAdmin(admin.ModelAdmin):

@@ -62,7 +62,9 @@
                         <td>
                             <div class="actions">
                                 <a class="button light small" href="{% url 'program_edit' program.id %}">Edit</a>
-                                <a class="button light small" href="{% url 'application_edit' program.application.id %}">Update application</a>
+                                {% if program.application %}
+                                    <a class="button light small" href="{% url 'application_edit' program.application.id %}">Update application</a>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

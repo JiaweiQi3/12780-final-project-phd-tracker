@@ -2,6 +2,7 @@ import csv
 from datetime import date, timedelta
 
 from django.contrib import messages
+from django.db.models import Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -25,10 +26,10 @@ def dashboard(request):
 
     # Part 1: what is next.
     upcoming_programs = Program.objects.filter(deadline__gte=today, deadline__lte=soon)
-    upcoming_programs = upcoming_programs.order_by("deadline")
+    upcoming_programs = upcoming_programs.select_related("school", "application").order_by("deadline")
 
     waiting_contacts = Contact.objects.filter(status="sent", reply_due__lte=soon)
-    waiting_contacts = waiting_contacts.order_by("reply_due")
+    waiting_contacts = waiting_contacts.select_related("program__school").order_by("reply_due")
 
     # Part 2: numbers for the four charts.
     # Chart 1: how many applications are in each status.
@@ -42,7 +43,8 @@ def dashboard(request):
     # The label is the short name of the school, so that it fits under a bar.
     deadline_labels = []
     days_left = []
-    for program in Program.objects.filter(deadline__gte=today).order_by("deadline"):
+    upcoming = Program.objects.filter(deadline__gte=today).select_related("school")
+    for program in upcoming.order_by("deadline"):
         deadline_labels.append(program.school.abbr)
         days_left.append(program.days_left())
 
@@ -50,32 +52,31 @@ def dashboard(request):
     program_labels = []
     materials_done = []
     materials_missing = []
-    for program in Program.objects.order_by("deadline"):
+    for program in Program.objects.select_related("school", "application").order_by("deadline"):
         program_labels.append(program.school.abbr)
-        application = Application.objects.filter(program=program).first()
-        if application is None:
-            done = 0
+        if hasattr(program, "application"):
+            done = program.application.materials_done()
         else:
-            done = application.materials_done()
+            done = 0
         materials_done.append(done)
         materials_missing.append(4 - done)
 
     # Chart 4: how many professors work in each research area.
     area_labels = []
     area_counts = []
-    for area in ResearchArea.objects.order_by("name"):
+    for area in ResearchArea.objects.annotate(contact_count=Count("contact")).order_by("name"):
         area_labels.append(area.name)
-        area_counts.append(area.contact_set.count())
+        area_counts.append(area.contact_count)
 
     # Part 3: one marker per school for the map.
     school_markers = []
-    for school in School.objects.all():
+    for school in School.objects.annotate(program_count=Count("program")):
         marker = {
             "name": school.name,
             "city": school.city + ", " + school.state,
             "lat": school.lat,
             "lon": school.lon,
-            "programs": school.program_set.count(),
+            "programs": school.program_count,
         }
         school_markers.append(marker)
 
@@ -108,12 +109,7 @@ def dashboard(request):
 
 
 def program_list(request):
-    # A program added in the admin may have no application record yet,
-    # so make sure every program has one before showing the list.
-    for program in Program.objects.all():
-        Application.objects.get_or_create(program=program)
-
-    programs = Program.objects.order_by("deadline")
+    programs = Program.objects.select_related("school", "application").order_by("deadline")
 
     # Optional filter, for example /programs/?status=submitted
     status = request.GET.get("status", "")
@@ -178,7 +174,8 @@ def application_edit(request, application_id):
 
 
 def contact_list(request):
-    contacts = Contact.objects.order_by("program__school__abbr", "program__department", "rank")
+    contacts = Contact.objects.select_related("program__school").prefetch_related("research_areas")
+    contacts = contacts.order_by("program__school__abbr", "program__department", "rank")
 
     # Optional filter, for example /contacts/?status=sent
     status = request.GET.get("status", "")
@@ -227,8 +224,11 @@ def contact_edit(request, contact_id):
 @require_POST
 def contact_approve(request, contact_id):
     contact = get_object_or_404(Contact, pk=contact_id)
-    contact.approve()
-    messages.success(request, "Email to " + contact.professor + " approved.")
+    try:
+        contact.approve()
+        messages.success(request, "Email to " + contact.professor + " approved.")
+    except ValueError as error:
+        messages.error(request, str(error))
     return redirect("contact_list")
 
 
@@ -284,14 +284,13 @@ def search(request):
 def program_rows():
     """The programs as rows of a table. The first row is the header."""
     rows = [["School", "Department", "Degree", "Deadline", "Tier", "Fee", "Status", "Materials done"]]
-    for program in Program.objects.order_by("deadline"):
-        application = Application.objects.filter(program=program).first()
-        if application is None:
+    for program in Program.objects.select_related("school", "application").order_by("deadline"):
+        if hasattr(program, "application"):
+            status = program.application.get_status_display()
+            done = program.application.materials_done()
+        else:
             status = ""
             done = 0
-        else:
-            status = application.get_status_display()
-            done = application.materials_done()
         rows.append(
             [
                 program.school.name,
@@ -312,7 +311,8 @@ def contact_rows():
     rows = [
         ["School", "Department", "Professor", "Title", "Rank", "Status", "Sent on", "Reply due", "Research areas"]
     ]
-    for contact in Contact.objects.order_by("program__school__abbr", "rank"):
+    contacts = Contact.objects.select_related("program__school").prefetch_related("research_areas")
+    for contact in contacts.order_by("program__school__abbr", "rank"):
         area_names = []
         for area in contact.research_areas.all():
             area_names.append(area.name)
