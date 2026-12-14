@@ -1,7 +1,7 @@
 /*
    Styles for the PhD Application Tracker.
    The look is a "glass" style: panels are a little see-through and blur
-   whatever is behind them, on top of a soft coloured background.
+   whatever is behind them, on top of a soft colored background.
 */
 
 /* ---------- Page background and text ---------- */
@@ -11,7 +11,7 @@ body {
     min-height: 100vh;
     font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
     color: #1d1d1f;
-    /* Three soft colour patches on a pale base. The glass panels blur these. */
+    /* Three soft color patches on a pale base. */
     background-color: #eef2fb;
     background-image:
         radial-gradient(circle at 12% 8%, rgba(110, 168, 255, 0.55), transparent 42%),
@@ -47,25 +47,20 @@ h3 {
 
 /* ---------- The glass effect ---------- */
 
-/* Every glass panel shares these five properties. */
+/* Shared by every glass panel. Each kind of panel sets its own rounded corners below. */
 nav,
 .card,
 .number-box,
 .message {
-    /* 1. A see-through white. */
     background: rgba(255, 255, 255, 0.58);
-    /* 2. Blur what is behind the panel. */
     -webkit-backdrop-filter: blur(22px) saturate(160%);
     backdrop-filter: blur(22px) saturate(160%);
-    /* 3. A thin bright edge. */
     border: 1px solid rgba(255, 255, 255, 0.75);
-    /* 4. A soft shadow below and a highlight along the top edge. */
+    /* A soft shadow below and a highlight along the top edge. */
     box-shadow:
         0 8px 30px rgba(31, 38, 90, 0.10),
         inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
-
-/* 5. Large rounded corners, set for each kind of panel below. */
 
 /* ---------- Top menu ---------- */
 
@@ -86,10 +81,8 @@ nav {
 }
 
 /*
-   The layer that holds the sliding highlight. It covers the whole bar, has
-   the same rounded shape, and cuts the highlight off when it springs past
-   the edge. The bar itself must not cut anything off, because the Export
-   list hangs below it.
+   Holds the sliding highlight and cuts it off at the bar's rounded edge.
+   The bar itself cannot do this, because the Export list hangs below it.
 */
 .pill-track {
     position: absolute;
@@ -102,10 +95,7 @@ nav {
     pointer-events: none;
 }
 
-/*
-   The site title at the left end of the bar. It is not a menu item:
-   it is larger, has a coloured dot in front, and a thin line after it.
-*/
+/* The site title at the left end of the bar. */
 nav .brand {
     position: relative;
     display: flex;
@@ -121,7 +111,7 @@ nav .brand {
     border-right: 1px solid rgba(60, 60, 67, 0.20);
 }
 
-/* The coloured dot in front of the title. */
+/* The dot in front of the title. */
 .brand-mark {
     width: 12px;
     height: 12px;
@@ -146,11 +136,7 @@ nav .menu-link.active {
     font-weight: 600;
 }
 
-/*
-   The highlight that slides behind the menu links.
-   The script at the bottom of base.html sets its position and size,
-   so that it sits exactly behind one link.
-*/
+/* The highlight behind the menu links. The script in base.html moves it. */
 .nav-pill {
     position: absolute;
     left: 0;
@@ -167,18 +153,14 @@ nav .menu-link.active {
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-/*
-   The animation. In cubic-bezier the second number is larger than 1.
-   That makes the highlight go a little past its target and spring back,
-   which is what gives the jelly feel.
-*/
+/* A cubic-bezier value above 1 makes the highlight overshoot a little and spring back. */
 .nav-pill.animated {
     transition: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ---------- Search box in the bar ---------- */
 
-/* "flex: 1" lets the search box take all the space that is left in the bar. */
+/* The search box takes the space that is left in the bar. */
 .nav-search {
     position: relative;
     flex: 1 1 220px;
@@ -206,10 +188,8 @@ nav .export::after {
 }
 
 /*
-   The list is hidden. It shows while the mouse is over "Export",
-   or while "Export" was reached with the Tab key.
-   The padding at the top is an invisible bridge, so that the mouse can
-   move from the word down to the list without leaving "Export".
+   Shown on mouse hover or keyboard focus. The top padding lets the mouse
+   move down to the list without closing it.
 */
 .export-menu {
     display: none;
@@ -256,8 +236,7 @@ nav .export::after {
     border-radius: 24px;
     padding: 20px 22px;
     margin-bottom: 20px;
-    /* If a table is wider than the card, the card scrolls sideways
-       instead of the table sticking out of it. */
+    /* A wide table scrolls sideways inside its card. */
     overflow-x: auto;
 }
 
@@ -329,10 +308,7 @@ td {
     vertical-align: middle;
 }
 
-/*
-   Every table cell stays on one line. If a table is then wider than its
-   card, the card scrolls sideways (see .card above).
-*/
+/* Table cells stay on one line. */
 th,
 td {
     white-space: nowrap;
@@ -418,7 +394,7 @@ form.inline {
     font-size: 12.5px;
     font-weight: 600;
     white-space: nowrap;
-    /* Grey is the default: researching, queued. */
+    /* Gray is the default: researching, queued. */
     background: rgba(142, 142, 147, 0.18);
     color: #48484a;
 }
@@ -452,7 +428,7 @@ form.inline {
     color: #7a2fa3;
 }
 
-/* ---------- Days left, coloured by how close the deadline is ---------- */
+/* ---------- Days left, colored by how close the deadline is ---------- */
 
 .days {
     font-weight: 600;
@@ -512,18 +488,12 @@ textarea {
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-/* A text area has several lines, so it gets gentler corners. */
 textarea {
     border-radius: 18px;
     min-height: 90px;
 }
 
-/*
-   Drop-down lists. "appearance: none" switches off the look that the
-   browser gives them, so that the rules above apply in every browser.
-   That also removes the browser's arrow, so a small arrow picture is
-   put back on the right side.
-*/
+/* Drop-down lists look the same in every browser, with our own arrow. */
 select {
     -webkit-appearance: none;
     appearance: none;

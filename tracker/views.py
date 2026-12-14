@@ -246,7 +246,6 @@ def contact_send(request, contact_id):
 # ---------- Search ----------
 
 def search(request):
-    # The text typed into the search box in the top bar.
     query = request.GET.get("q", "").strip()
 
     programs = []
@@ -261,7 +260,6 @@ def search(request):
         else:
             # A program matches when the text is part of the school's name,
             # the school's short name, the department, or its short name.
-            # "|" joins the searches into one list.
             programs = (
                 Program.objects.filter(school__name__icontains=query)
                 | Program.objects.filter(school__abbr__icontains=query)

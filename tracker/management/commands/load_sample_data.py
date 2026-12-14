@@ -26,9 +26,7 @@ AREA_NAMES = [
 # there, the application to that program, and the first professor to
 # contact (rank 1). The other professors are in MORE_PROFESSORS below.
 #
-# What is real: the schools and the departments. The schools are the top 20
-# of the U.S. News Best Engineering Schools ranking (2026 edition), listed
-# in ranking order.
+# What is real: the 20 schools and their departments.
 #
 # What is made up for the demo: the professors, the deadlines, the fees,
 # and every status, date and note.

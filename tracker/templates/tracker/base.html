@@ -10,31 +10,25 @@
 </head>
 <body>
     <nav>
-        <!-- The sliding highlight sits in its own layer. The layer has the shape
-             of the bar and cuts the highlight off when it springs past the edge. -->
         <div class="pill-track">
             <span class="nav-pill" id="nav-pill"></span>
         </div>
 
-        <!-- The site title. It is not a menu item, so the highlight never goes to it. -->
         <a class="brand" href="{% url 'dashboard' %}">
             <span class="brand-mark"></span>
             PhD Tracker
         </a>
 
-        <!-- The pages. Everything with the class "menu-link" gets the sliding highlight. -->
         <a href="{% url 'dashboard' %}" class="menu-link {% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
         <a href="{% url 'program_list' %}" class="menu-link {% if active_page == 'programs' %}active{% endif %}">Programs</a>
         <a href="{% url 'contact_list' %}" class="menu-link {% if active_page == 'contacts' %}active{% endif %}">Professors</a>
 
-        <!-- Search. It takes the space that is left. Pressing Enter opens the results page. -->
         <form class="nav-search" method="get" action="{% url 'search' %}">
             <input type="text" name="q" value="{{ query }}"
                    placeholder="Search schools, departments, professors, research areas"
                    aria-label="Search">
         </form>
 
-        <!-- Export. The list of formats shows while the mouse is over "Export". -->
         <div class="menu-link export" tabindex="0">
             Export
             <div class="export-menu">
@@ -56,13 +50,12 @@
     </main>
 
     <script>
-        // The sliding highlight in the top menu.
+        // The highlight that slides behind the top menu links.
         const nav = document.querySelector("nav");
         const pill = document.getElementById("nav-pill");
         const menuLinks = nav.querySelectorAll(".menu-link");
         const activeLink = nav.querySelector(".menu-link.active");
 
-        // Put the highlight exactly behind one menu item and make it visible.
         function movePillTo(link) {
             pill.style.left = link.offsetLeft + "px";
             pill.style.top = link.offsetTop + "px";
@@ -71,8 +64,7 @@
             pill.style.opacity = "1";
         }
 
-        // Go back to the page we are on. A page that is not in the menu,
-        // such as the search results, has no item to go back to, so hide it.
+        // Pages that are not in the menu, such as search, have no highlight.
         function movePillHome() {
             if (activeLink) {
                 movePillTo(activeLink);
@@ -81,21 +73,17 @@
             }
         }
 
-        // When the mouse enters a menu item, slide the highlight to it.
         for (const link of menuLinks) {
             link.addEventListener("mouseenter", function () {
                 movePillTo(link);
             });
         }
 
-        // When the mouse leaves the menu, slide back.
         nav.addEventListener("mouseleave", movePillHome);
-
-        // If the window changes size the items move, so place it again.
         window.addEventListener("resize", movePillHome);
 
-        // Place the highlight when the page opens. The animation is switched on
-        // a moment later, so the highlight does not fly in from the corner.
+        // The animation is turned on a moment after the page opens,
+        // so the highlight does not fly in from the corner.
         movePillHome();
         setTimeout(function () {
             pill.classList.add("animated");

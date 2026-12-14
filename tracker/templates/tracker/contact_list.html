@@ -39,9 +39,6 @@
                 </tr>
                 {% for contact in contacts %}
                     <tr>
-                        <!-- This page is about professors: the name comes first,
-                             the school and the department use their short names.
-                             The title is on the Edit page and in the search results. -->
                         <td><strong>{{ contact.professor }}</strong></td>
                         <td>{{ contact.program.school.abbr }} - {{ contact.program.department_abbr }}</td>
                         <td>{{ contact.rank }}</td>
@@ -63,8 +60,7 @@
                         <td>
                             <div class="actions">
                                 <a class="button light small" href="{% url 'contact_edit' contact.id %}">Edit</a>
-                                <!-- Only the next step of the outreach rule is shown:
-                                     first Approve, and once approved, Mark as sent. -->
+                                {# Only the next step is shown: Approve, then Mark as sent. #}
                                 {% if contact.approved_on is None %}
                                     <form method="post" class="inline" action="{% url 'contact_approve' contact.id %}">
                                         {% csrf_token %}

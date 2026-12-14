@@ -1,6 +1,5 @@
 name: Build and publish container
 
-# Run this every time new commits are pushed to the main branch.
 on:
   push:
     branches: [main]
@@ -26,10 +25,7 @@ jobs:
       - name: Run the tests inside the container
         run: docker run --rm phd-tracker-test pytest
 
-      # The published image is built for two kinds of computers:
-      # amd64 (Intel and AMD chips, like this GitHub machine) and
-      # arm64 (Apple Silicon Macs). QEMU lets this machine build the
-      # arm64 version, and Buildx builds both versions in one go.
+      # The published image runs on Intel/AMD (amd64) and Apple Silicon (arm64) computers.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 

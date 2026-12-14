@@ -48,7 +48,7 @@ class Program(models.Model):
         return difference.days
 
     def urgency(self):
-        """A word for how close the deadline is. The pages use it to pick a colour."""
+        """A word for how close the deadline is. The pages use it to pick a color."""
         days = self.days_left()
         if days < 0:
             return "past"

@@ -33,7 +33,6 @@
                 </tr>
                 {% for program in programs %}
                     <tr>
-                        <!-- This page is about programs: short school name, full program name. -->
                         <td><strong>{{ program.school.abbr }}</strong> - {{ program.department }}</td>
                         <td>{{ program.deadline|date:"M j" }}</td>
                         <td>
